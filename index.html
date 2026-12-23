@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Security Steroid — passwords, phishing URLs, headers, hashes, locally</title>
+<meta name="description" content="Free local-first security toolkit: password strength + generator, phishing URL heuristics, security-headers checklist, WebCrypto hashes. Nothing leaves your device.">
+<style>
+:root{--bg:#0d0a1a;--card:#181233;--card2:#211845;--ink:#f1efff;--mut:#b3a8e0;--acc:#c084fc;--acc2:#34d399;--warn:#fbbf24;--bad:#fb7185;--line:#372a6b;--r:16px}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(900px 500px at 85% -10%,#4c1d95,transparent),var(--bg);color:var(--ink)}
+.wrap{max-width:1180px;margin:auto;padding:20px 16px 60px}
+header{display:flex;gap:14px;align-items:center;flex-wrap:wrap}h1{margin:0;font-size:clamp(28px,5vw,44px);letter-spacing:-.02em}
+.logo{width:54px;height:54px;border-radius:14px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;font-size:28px}
+.sub{color:var(--mut);max-width:740px;line-height:1.5}.badge{border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--acc2);font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}@media(max-width:840px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.card h2{margin:0 0 6px;font-size:19px}.hint{color:var(--mut);font-size:14px;line-height:1.45}
+textarea,input,select{width:100%;background:#120c2e;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit}
+textarea{min-height:130px;font-family:ui-monospace,Menlo,monospace;font-size:13px;resize:vertical}
+button{background:linear-gradient(135deg,var(--acc),#818cf8);color:#1e0a3c;border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;min-height:44px}
+button.ghost{background:var(--card2);color:var(--ink);border:1px solid var(--line)}button.green{background:linear-gradient(135deg,var(--acc2),#6ee7b7);color:#052e1b}
+button:active{transform:scale(.98)}.row{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.row>*{flex:1 1 auto}
+.meter{height:14px;background:#120c2e;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:12px}
+.meter i{display:block;height:100%;width:0;transition:width .3s,background .3s}
+.verdict{font-size:20px;font-weight:800;margin-top:10px}.findings{list-style:none;padding:0;margin:12px 0 0;line-height:1.5;font-size:14px}
+.findings li{padding:8px 11px;border-radius:10px;margin-bottom:7px;background:var(--card2);border:1px solid var(--line)}
+li.bad{border-color:var(--bad)}li.warn{border-color:var(--warn)}li.ok{border-color:var(--acc2)}
+code{color:var(--acc2);word-break:break-all}.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px;word-break:break-all}
+label.chk{display:flex;gap:8px;align-items:center;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:14px;cursor:pointer}
+label.chk input{width:auto;accent-color:var(--acc)}.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:520px){.opts{grid-template-columns:1fr}}
+input[type=range]{accent-color:var(--acc);padding:0}
+.score{font-size:44px;font-weight:900;line-height:1}.grade{font-size:15px;color:var(--mut)}
+pre{background:#120c2e;border:1px solid var(--line);border-radius:12px;padding:13px;overflow:auto;font-size:12.5px;line-height:1.55}
+footer{color:var(--mut);font-size:13px;margin-top:26px;line-height:1.6}
+.pill{display:inline-block;background:#120c2e;border:1px solid var(--line);border-radius:999px;padding:2px 9px;margin:2px;font-size:12px}
+</style></head><body><div class="wrap">
+<header><div class="logo">🛡️</div><div><h1>Security Steroid</h1><div class="sub">Check a password, sniff a suspicious link, audit security headers, hash anything — <b>100% in your browser</b>. Passwords are never stored or sent anywhere.</div></div><span class="badge">🔒 local-first · free · MIT</span></header>
+
+<div class="grid">
+<section class="card"><h2>🔑 Password strength</h2><p class="hint">Entropy estimate with penalties for common passwords, sequences, repeats and keyboard walks. Typed here, judged here, forgotten here — it is <b>never</b> saved.</p>
+<div class="row" style="margin-top:0"><input type="password" id="pw" placeholder="Type or paste a password…" autocomplete="off" style="flex:3"><button class="ghost" id="showPw" style="flex:0 1 auto">👁 Show</button></div>
+<div class="meter"><i id="pwBar"></i></div><div class="verdict" id="pwVerdict">—</div>
+<p class="hint" id="pwMeta"></p><ul class="findings" id="pwFindings"></ul>
+<h2 style="margin-top:20px">🎲 Generator</h2>
+<label class="hint">Length: <b id="lenVal">20</b></label><input type="range" id="genLen" min="8" max="64" value="20">
+<div class="opts" style="margin-top:8px">
+<label class="chk"><input type="checkbox" id="gUpper" checked> A–Z</label>
+<label class="chk"><input type="checkbox" id="gLower" checked> a–z</label>
+<label class="chk"><input type="checkbox" id="gDigit" checked> 0–9</label>
+<label class="chk"><input type="checkbox" id="gSymbol" checked> !@#$…</label></div>
+<div class="row"><button class="green" id="gen">Generate password</button><button class="ghost" id="genPhrase">Generate passphrase</button></div>
+<div class="row"><input id="genOut" readonly placeholder="Your generated secret appears here"><button class="ghost" id="copyGen" style="flex:0 1 auto">⧉ Copy</button></div>
+<p class="hint">Uses <code>crypto.getRandomValues</code> (the browser's secure RNG). Store it in a password manager, not in a note.</p></section>
+
+<section class="card"><h2>🎣 Phishing URL checker</h2><p class="hint">Local heuristics only — the link is <b>never opened or fetched</b>. A clean score is not a guarantee; when in doubt, go to the site yourself instead of clicking.</p>
+<input id="url" placeholder="https://example.com/login" autocomplete="off">
+<div class="row"><button id="checkUrl">Analyse link</button><button class="ghost" id="sampleUrl">Try a nasty sample</button></div>
+<div style="display:flex;gap:16px;align-items:center;margin-top:14px"><div class="score" id="urlScore">–</div><div><div class="verdict" id="urlVerdict" style="margin:0">Paste a link to analyse</div><div class="grade">risk score / 100 · higher = more suspicious</div></div></div>
+<ul class="findings" id="urlFindings"></ul>
+<p class="hint" id="urlHistory"></p></section>
+
+<section class="card"><h2>🧱 Security headers</h2><p class="hint">Paste response headers (from your browser dev-tools → Network, or <code>curl -I https://your-site</code>). Graded locally; the checklist below remembers your ticks on this device.</p>
+<textarea id="headers" placeholder="HTTP/2 200&#10;content-security-policy: default-src 'self'&#10;strict-transport-security: max-age=31536000"></textarea>
+<div class="row"><button id="checkHeaders">Grade headers</button><button class="ghost" id="sampleHeaders">Load weak sample</button></div>
+<div style="display:flex;gap:16px;align-items:center;margin-top:14px"><div class="score" id="hdrScore">–</div><div class="verdict" id="hdrVerdict" style="margin:0">No grade yet</div></div>
+<ul class="findings" id="hdrFindings"></ul>
+<div id="hdrChecklist" class="opts" style="margin-top:14px"></div>
+<h2 style="margin-top:18px">Recommended starter set</h2><pre id="hdrSnippet"></pre>
+<div class="row"><button class="ghost" id="copyHdr">⧉ Copy snippet</button></div></section>
+
+<section class="card"><h2>#️⃣ Hash (WebCrypto)</h2><p class="hint">SHA-256 / 384 / 512 (and SHA-1 for legacy checks only) of text or a file, computed by your browser. Verify a download by comparing its published hash.</p>
+<textarea id="hashText" placeholder="Text to hash…">hello</textarea>
+<div class="row"><select id="hashAlgo"><option>SHA-256</option><option>SHA-384</option><option>SHA-512</option><option>SHA-1</option></select>
+<button id="hashBtn">Hash text</button>
+<label class="ghost" style="border:1px solid var(--line);border-radius:10px;padding:11px 16px;text-align:center;cursor:pointer;font-weight:700">📁 Hash a file<input type="file" id="hashFile" hidden></label></div>
+<p class="mono" id="hashOut" style="margin-top:14px"></p>
+<input id="hashExpect" placeholder="Paste expected hash to compare…">
+<p class="hint" id="hashCompare"></p>
+<div class="row"><button class="ghost" id="copyHash">⧉ Copy hash</button></div>
+<h2 style="margin-top:20px">Honest limits</h2>
+<p class="hint">Strength and phishing scores are <b>estimates from local rules</b>, not verdicts from a threat database. This tool cannot tell you if a password leaked (that needs a breach service), if a site is truly safe, or replace a password manager + two-factor authentication. It makes the common traps visible, for free, without sending your secrets anywhere.</p></section>
+</div>
+<footer>Security Steroid is one offline file: no account, no network calls, no tracking. Only your header-checklist ticks and a short URL-check history (host + score, never passwords) persist in <code>localStorage</code> on this device.</footer>
+</div>
+
+<script id="core">
+"use strict";
+/* Pure logic — also exercised by tests/run-tests.mjs */
+const COMMON=["password","123456","123456789","qwerty","azerty","letmein","admin","iloveyou","monkey","dragon","football","sunshine","master","shadow","superman","trustno1","welcome","login","princess","solo","starwars","whatever","freedom","charlie","aa123456","donald","baseball","michael","jennifer","computer","michelle","jessica","pepper","111111","zxcvbn","555555","11111111","131313","qwertyuiop","password1","12345678","1234567","12345","123123","654321","666666","7777777","123321","000000","qazwsx","1q2w3e","pokemon","naruto","lol123","marseille","bonjour","soleil","chocolat","doudou","loulou"];
+const WORDS=["river","solar","velvet","harbor","cinder","meadow","orbit","falcon","willow","granite","saffron","timber","zephyr","cobalt","marble","pepper","quartz","sierra","tundra","violet","walnut","yonder","zeal","amber","breeze","canyon","delta","ember","fjord","glacier","hazel","indigo","juniper","karma","lagoon","magnet","nectar","onyx","prairie","quiver","ridge","sable","topaz","umbra","voyage","willow2","xenon","yellow","zinc","atlas","birch","clover","drift","elm","flint","grove","holly","iris","jade","keel","larch","mist","north","opal","pine"];
+function passwordStrength(pw){const findings=[];if(!pw)return{score:0,bits:0,label:"—",findings,crack:"—"};
+ let pool=0;if(/[a-z]/.test(pw))pool+=26;if(/[A-Z]/.test(pw))pool+=26;if(/\d/.test(pw))pool+=10;
+ if(/[^A-Za-z0-9]/.test(pw))pool+=33;if(/[^\x00-\x7F]/.test(pw))pool+=50;
+ let bits=pw.length*Math.log2(Math.max(pool,2));const low=pw.toLowerCase();
+ const common=COMMON.find(c=>low===c||low.startsWith(c)||low.endsWith(c));
+ if(common){bits=Math.min(bits,18);findings.push({level:"bad",text:"Built on a very common password (“"+common+"”) — attackers try these first."})}
+ if(pw.length<8)findings.push({level:"bad",text:"Too short: under 8 characters."});
+ else if(pw.length<12)findings.push({level:"warn",text:"Length is okay, 12+ (or a passphrase) is much stronger."});
+ else findings.push({level:"ok",text:"Good length ("+pw.length+" characters)."});
+ if(!/[A-Z]/.test(pw)||!/[a-z]/.test(pw))findings.push({level:"warn",text:"Mix upper- and lower-case letters."});
+ if(!/\d/.test(pw))findings.push({level:"warn",text:"No digit."});
+ if(!/[^A-Za-z0-9]/.test(pw))findings.push({level:"warn",text:"No symbol — a longer passphrase can compensate."});
+ if(/(.)\1{2,}/.test(pw)){bits-=8;findings.push({level:"warn",text:"Repeated character run (aaa…) wastes length."})}
+ const seqs=["abcdefghijklmnopqrstuvwxyz","0123456789","qwertyuiop","azertyuiop","asdfghjkl","qsdfghjkl","zxcvbnm","wxcvbn"];
+ for(const s of seqs){for(let i=0;i+3<s.length;i++){const frag=s.slice(i,i+4);
+   if(low.includes(frag)||low.includes([...frag].reverse().join(""))){bits-=10;
+     findings.push({level:"bad",text:"Keyboard/alphabet sequence (“"+frag+"”) is guessed early."});i=s.length;break}}}
+ if(/(19|20)\d{2}/.test(pw)){bits-=6;findings.push({level:"warn",text:"Contains a year — birthdays and years are guessed early."})}
+ if(/^[A-Z][a-z]+\d{1,4}[!@#$]?$/.test(pw)){bits-=10;findings.push({level:"warn",text:"Classic shape Word+digits+symbol is in every cracking rulebook."})}
+ bits=Math.max(0,Math.round(bits));
+ const score=bits<28?0:bits<40?1:bits<60?2:bits<80?3:4;
+ const label=["Very weak","Weak","Fair","Strong","Excellent"][score];
+ /* Offline fast-hash guess rate assumption, labelled as an estimate in the UI. */
+ const seconds=Math.pow(2,bits)/1e10/2;
+ const crack=seconds<1?"instantly":seconds<3600?Math.round(seconds)+" seconds":seconds<86400?Math.round(seconds/3600)+" hours":
+  seconds<31557600?Math.round(seconds/86400)+" days":seconds<31557600*100?Math.round(seconds/31557600)+" years":
+  seconds<31557600*1e6?Math.round(seconds/31557600/1000)+" thousand years":"millions of years";
+ return{score,bits,label,findings,crack}}
+function generatePassword(len,sets,rng){rng=rng||(n=>{const a=new Uint32Array(1);
+  do{crypto.getRandomValues(a)}while(a[0]>=Math.floor(4294967296/n)*n);return a[0]%n});
+ const pools=[];if(sets.upper)pools.push("ABCDEFGHJKLMNPQRSTUVWXYZ");if(sets.lower)pools.push("abcdefghijkmnpqrstuvwxyz");
+ if(sets.digit)pools.push("23456789");if(sets.symbol)pools.push("!@#$%^&*()-_=+[]{}<>?");
+ if(!pools.length)pools.push("abcdefghijkmnpqrstuvwxyz");
+ const all=pools.join("");let out=pools.map(p=>p[rng(p.length)]);
+ while(out.length<len)out.push(all[rng(all.length)]);
+ for(let i=out.length-1;i>0;i--){const j=rng(i+1);[out[i],out[j]]=[out[j],out[i]]}
+ return out.slice(0,len).join("")}
+function generatePassphrase(count,rng){rng=rng||(n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n});
+ const words=Array.from({length:count||5},()=>WORDS[rng(WORDS.length)]);
+ return words.join("-")+"-"+(10+rng(90))}
+const BRANDS=["paypal","google","apple","microsoft","amazon","netflix","facebook","instagram","whatsapp","binance","coinbase","chase","wellsfargo","bankofamerica","orange","free","sfr","bouyguestelecom","laposte","ameli","impots","gouv","steam","roblox","discord","tiktok","spotify","adobe","dropbox","linkedin","twitter","outlook","office365","icloud","samsung","visa","mastercard"];
+const SHORTENERS=["bit.ly","tinyurl.com","t.co","goo.gl","ow.ly","is.gd","buff.ly","rb.gy","cutt.ly","shorturl.at","rebrand.ly","bl.ink","v.gd","qr.ae","s.id"];
+const RISKY_TLD=["zip","mov","top","xyz","click","link","gq","tk","ml","cf","ga","work","support","online","site","fun","icu","buzz","rest","quest","sbs","cfd"];
+function analyzeURL(raw){const findings=[];let score=0;const add=(pts,level,text)=>{score+=pts;findings.push({level,text})};
+ let u;try{u=new URL(String(raw).trim())}catch(e){return{score:100,verdict:"Not a valid URL",host:"",findings:[{level:"bad",text:"This does not parse as a URL — do not click it as-is."}]}}
+ const host=u.hostname.toLowerCase(),labels=host.split(".");
+ if(u.protocol!=="https:")add(20,"bad","Not HTTPS ("+u.protocol+") — data can be read or altered in transit.");
+ else findings.push({level:"ok",text:"Uses HTTPS (necessary, but not sufficient — phishing sites use it too)."});
+ if(/^\d{1,3}(\.\d{1,3}){3}$/.test(host)||host.startsWith("["))add(30,"bad","Host is a raw IP address, not a named site.");
+ if(host.includes("xn--"))add(25,"bad","Punycode host (xn--) — can disguise look-alike letters (e.g. аpple).");
+ if(u.username||u.password)add(30,"bad","URL contains credentials before “@” — the real host is what follows the @: "+host);
+ if(String(raw).includes("@")&&!u.username)add(10,"warn","Contains “@”, often used to hide the real destination.");
+ if(labels.length>=4)add(15,"warn","Many subdomains ("+labels.length+" levels) — the real domain is “"+labels.slice(-2).join(".")+"”.");
+ const tld=labels[labels.length-1];
+ if(RISKY_TLD.includes(tld))add(15,"warn","Top-level domain ."+tld+" is frequently abused for phishing.");
+ if(SHORTENERS.includes(host))add(20,"warn","URL shortener — the real destination is hidden until you click.");
+ const registrable=labels.slice(-2).join(".");
+ for(const b of BRANDS){if(host.includes(b)&&!registrable.startsWith(b+".")&&registrable!==b+".com")
+   {add(35,"bad","Mentions “"+b+"” but the real domain is "+registrable+" — classic impersonation.");break}}
+ const squat=BRANDS.find(b=>{const d=labels[labels.length-2]||"";
+   return d!==b&&Math.abs(d.length-b.length)<=1&&[...b].filter((c,i)=>d[i]!==c).length<=2&&d.length>4});
+ if(squat)add(25,"bad","Domain looks like a typo-squat of “"+squat+"”.");
+ if((host.match(/-/g)||[]).length>=3)add(10,"warn","Many hyphens in the host — common in throwaway phishing domains.");
+ if(/\d{4,}/.test(host))add(10,"warn","Long digit run in the host.");
+ if(u.port&&!["80","443"].includes(u.port))add(10,"warn","Unusual port "+u.port+".");
+ if(String(raw).length>120)add(10,"warn","Very long URL ("+String(raw).length+" chars) — real destination can be buried.");
+ if(/%[0-9a-f]{2}/i.test(u.pathname)&&u.pathname.length>40)add(8,"warn","Heavily percent-encoded path.");
+ if(/\.(exe|scr|bat|msi|dmg|apk|zip|rar|js|vbs|ps1)$/i.test(u.pathname))add(25,"bad","Links straight to a downloadable file ("+u.pathname.split(".").pop()+") — only run files from sources you trust.");
+ if(/(login|signin|verify|secure|account|update|confirm|wallet|password|reset|auth)/i.test(host+u.pathname))
+   add(8,"warn","Uses urgency/account keywords (login, verify, secure…) typical of credential phishing.");
+ if(!findings.some(f=>f.level!=="ok"))findings.push({level:"ok",text:"No classic phishing signals found by these local rules."});
+ score=Math.min(100,score);
+ const verdict=score>=60?"🚨 Very suspicious — do not enter credentials":score>=35?"⚠ Suspicious — verify independently":score>=15?"🟡 Some warning signs":"🟢 No obvious red flags";
+ return{score,verdict,host,findings}}
+const HEADER_RULES=[
+ {name:"content-security-policy",label:"Content-Security-Policy",pts:25,advice:"Add a CSP, starting with default-src 'self'."},
+ {name:"strict-transport-security",label:"Strict-Transport-Security (HSTS)",pts:20,advice:"Add HSTS: max-age=31536000; includeSubDomains (HTTPS only)."},
+ {name:"x-content-type-options",label:"X-Content-Type-Options: nosniff",pts:10,advice:"Add nosniff to stop MIME sniffing.",check:v=>/nosniff/i.test(v)},
+ {name:"referrer-policy",label:"Referrer-Policy",pts:10,advice:"Add Referrer-Policy: strict-origin-when-cross-origin."},
+ {name:"permissions-policy",label:"Permissions-Policy",pts:10,advice:"Restrict camera/microphone/geolocation you do not use."},
+ {name:"x-frame-options",label:"X-Frame-Options / frame-ancestors",pts:15,advice:"Prevent clickjacking: X-Frame-Options: DENY or CSP frame-ancestors 'none'.",alt:"content-security-policy",altCheck:v=>/frame-ancestors/i.test(v)},
+ {name:"cross-origin-opener-policy",label:"Cross-Origin-Opener-Policy",pts:5,advice:"Add COOP: same-origin for isolation."},
+ {name:"cross-origin-resource-policy",label:"Cross-Origin-Resource-Policy",pts:5,advice:"Add CORP: same-origin (or same-site) if resources are not public."}];
+function parseHeaders(text){const map={};for(const line of String(text).split(/\r?\n/)){
+ const i=line.indexOf(":");if(i<1)continue;const k=line.slice(0,i).trim().toLowerCase();
+ if(/^[a-z0-9-]+$/.test(k))map[k]=line.slice(i+1).trim()}return map}
+function gradeHeaders(text){const map=parseHeaders(text);let score=0;const findings=[];
+ for(const r of HEADER_RULES){const v=map[r.name];
+  const ok=v!==undefined&&(!r.check||r.check(v))||(r.alt&&map[r.alt]&&r.altCheck(map[r.alt]));
+  if(ok){score+=r.pts;findings.push({level:"ok",text:"✓ "+r.label+" present."})}
+  else findings.push({level:r.pts>=15?"bad":"warn",text:"✗ Missing "+r.label+". "+r.advice})}
+ if(map["strict-transport-security"]&&!/max-age=\s*(\d{7,})/.test(map["strict-transport-security"]))
+   findings.push({level:"warn",text:"HSTS max-age looks short — aim for at least 31536000 (1 year) once HTTPS is solid."});
+ if(map["content-security-policy"]&&/unsafe-inline|unsafe-eval|\*/.test(map["content-security-policy"]))
+   findings.push({level:"warn",text:"CSP contains unsafe-inline / unsafe-eval / wildcard — it protects much less than it looks."});
+ if(map["x-powered-by"]||map["server"])findings.push({level:"warn",text:"Server/X-Powered-By headers advertise your stack — consider removing them."});
+ const grade=score>=90?"A":score>=75?"B":score>=55?"C":score>=35?"D":"F";
+ return{score,grade,findings,present:Object.keys(map)}}
+const RECOMMENDED_HEADERS=["Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; base-uri 'self'","Strict-Transport-Security: max-age=31536000; includeSubDomains","X-Content-Type-Options: nosniff","Referrer-Policy: strict-origin-when-cross-origin","Permissions-Policy: camera=(), microphone=(), geolocation=()","X-Frame-Options: DENY","Cross-Origin-Opener-Policy: same-origin","Cross-Origin-Resource-Policy: same-origin"].join("\n");
+async function hashHex(algo,data){const buf=typeof data==="string"?new TextEncoder().encode(data):data;
+ const digest=await crypto.subtle.digest(algo,buf);
+ return[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("")}
+if(typeof module!=="undefined")module.exports={passwordStrength,generatePassword,generatePassphrase,analyzeURL,gradeHeaders,parseHeaders,hashHex,RECOMMENDED_HEADERS,HEADER_RULES};
+</script>
+<script>
+const $=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function renderFindings(el,findings){el.innerHTML=findings.map(f=>'<li class="'+f.level+'">'+esc(f.text)+"</li>").join("")}
+/* password */
+function updatePw(){const r=passwordStrength($("pw").value);
+ $("pwBar").style.width=(r.score*25)+"%";
+ $("pwBar").style.background=["#fb7185","#fb923c","#fbbf24","#a3e635","#34d399"][r.score];
+ $("pwVerdict").textContent=$("pw").value?r.label+" · "+r.bits+" bits of entropy":"—";
+ $("pwMeta").textContent=$("pw").value?"Rough offline cracking time (fast-hash assumption, estimate only): "+r.crack+". A slow password hash (bcrypt/argon2) makes real attacks far slower.":"";
+ renderFindings($("pwFindings"),r.findings)}
+$("pw").addEventListener("input",updatePw);
+$("showPw").onclick=()=>{const p=$("pw");p.type=p.type==="password"?"text":"password";$("showPw").textContent=p.type==="password"?"👁 Show":"🙈 Hide"};
+$("genLen").addEventListener("input",()=>$("lenVal").textContent=$("genLen").value);
+$("gen").onclick=()=>{$("genOut").value=generatePassword(+$("genLen").value,
+ {upper:$("gUpper").checked,lower:$("gLower").checked,digit:$("gDigit").checked,symbol:$("gSymbol").checked});
+ $("pw").value=$("genOut").value;updatePw()};
+$("genPhrase").onclick=()=>{$("genOut").value=generatePassphrase(5);$("pw").value=$("genOut").value;updatePw()};
+async function copyText(t,btn){try{await navigator.clipboard.writeText(t);const o=btn.textContent;btn.textContent="✓ Copied";setTimeout(()=>btn.textContent=o,1500)}catch(e){btn.textContent="Select + copy manually"}}
+$("copyGen").onclick=e=>copyText($("genOut").value,e.target);
+/* url */
+function history(){try{return JSON.parse(localStorage.getItem("security-steroid-history")||"[]")}catch(e){return[]}}
+function showHistory(){const h=history();$("urlHistory").innerHTML=h.length?"Recent checks on this device: "+h.map(x=>'<span class="pill">'+esc(x.host)+" · "+x.score+"/100</span>").join(""):""}
+function checkUrl(){const raw=$("url").value.trim();if(!raw)return;
+ const r=analyzeURL(raw);$("urlScore").textContent=r.score;
+ $("urlScore").style.color=r.score>=60?"var(--bad)":r.score>=35?"var(--warn)":"var(--acc2)";
+ $("urlVerdict").textContent=r.verdict;renderFindings($("urlFindings"),r.findings);
+ if(r.host){const h=[{host:r.host,score:r.score},...history().filter(x=>x.host!==r.host)].slice(0,6);
+  try{localStorage.setItem("security-steroid-history",JSON.stringify(h))}catch(e){}showHistory()}}
+$("checkUrl").onclick=checkUrl;$("url").addEventListener("keydown",e=>{if(e.key==="Enter")checkUrl()});
+$("sampleUrl").onclick=()=>{$("url").value="http://paypal.secure-login-verify.example-top.xyz@185.220.10.4:8080/account/update.zip";checkUrl()};
+showHistory();
+/* headers */
+$("hdrSnippet").textContent=RECOMMENDED_HEADERS;
+$("copyHdr").onclick=e=>copyText(RECOMMENDED_HEADERS,e.target);
+function renderChecklist(){let saved={};try{saved=JSON.parse(localStorage.getItem("security-steroid-checklist")||"{}")}catch(e){}
+ $("hdrChecklist").innerHTML=HEADER_RULES.map(r=>'<label class="chk"><input type="checkbox" data-h="'+r.name+'"'+(saved[r.name]?" checked":"")+"> "+esc(r.label)+"</label>").join("");
+ document.querySelectorAll("#hdrChecklist input").forEach(i=>i.addEventListener("change",()=>{
+  saved[i.dataset.h]=i.checked;try{localStorage.setItem("security-steroid-checklist",JSON.stringify(saved))}catch(e){}}))}
+renderChecklist();
+function checkHeaders(){const r=gradeHeaders($("headers").value);
+ $("hdrScore").textContent=r.grade;$("hdrVerdict").textContent=r.score+"/100 — grade "+r.grade;
+ renderFindings($("hdrFindings"),r.findings);
+ let saved={};try{saved=JSON.parse(localStorage.getItem("security-steroid-checklist")||"{}")}catch(e){}
+ for(const rule of HEADER_RULES)if(r.present.includes(rule.name))saved[rule.name]=true;
+ try{localStorage.setItem("security-steroid-checklist",JSON.stringify(saved))}catch(e){}renderChecklist()}
+$("checkHeaders").onclick=checkHeaders;
+$("sampleHeaders").onclick=()=>{$("headers").value="HTTP/2 200\nserver: nginx/1.24\nx-powered-by: PHP/8.2\ncontent-type: text/html";checkHeaders()};
+/* hash */
+let lastHash="";
+async function doHash(data,label){lastHash=await hashHex($("hashAlgo").value,data);
+ $("hashOut").textContent=$("hashAlgo").value+" ("+label+"): "+lastHash;compareHash()}
+function compareHash(){const exp=$("hashExpect").value.trim().toLowerCase();
+ $("hashCompare").textContent=!exp||!lastHash?"":exp===lastHash?"✅ Match — identical hash.":"❌ No match — different content or different algorithm."}
+$("hashBtn").onclick=()=>doHash($("hashText").value,"text");
+$("hashFile").addEventListener("change",async e=>{const f=e.target.files[0];if(f)doHash(await f.arrayBuffer(),f.name)});
+$("hashExpect").addEventListener("input",compareHash);
+$("hashAlgo").addEventListener("change",()=>{if(lastHash)doHash($("hashText").value,"text")});
+$("copyHash").onclick=e=>copyText(lastHash,e.target);
+doHash($("hashText").value,"text");
+</script></body></html>
