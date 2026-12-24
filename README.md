@@ -5,6 +5,11 @@ anything — 100% in your browser. Secrets never leave your device.**
 
 ![Security Steroid — password strength, a phishing URL scored 92/100, headers graded A–F, SHA-256 via WebCrypto](assets/hero.svg)
 
+**Check the password, the suspicious link and the headers — without sending any of them anywhere.**
+
+> Proof: entropy estimate, `crypto.getRandomValues` generator, local phishing-URL heuristics (link never fetched) and an A–F header grade from pasted `curl -I` output.
+> **Try it: open `index.html`, paste a suspicious URL, read why it was flagged.**
+
 **Problem:** The quick security checks people actually need — "is this
 password any good?", "is this link a trap?", "are my headers sane?",
 "does this download match its hash?" — usually mean pasting secrets into
